@@ -3,12 +3,15 @@ const cors = require('cors');
 const path = require('path');
 
 const app = express();
-const port = 3000;
+
+// IMPORTANT for Render
+const port = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// in-memory storage (NOTE: resets on restart)
 let licenses = [];
 
 // allowed status
@@ -27,6 +30,18 @@ function generateLicenseNumber(id) {
   return "LIC-" + (1000 + id);
 }
 
+/* ================= ROOT (FOR TESTING) ================= */
+app.get('/', (req, res) => {
+  res.send('WELCOME TO LICENSE SYSTEM 🚀');
+});
+
+/* ================= TEST ROUTE (IMPORTANT FOR DEBUG) ================= */
+app.get('/test', (req, res) => {
+  res.json({ message: "API is working" });
+});
+
+/* ================= API ROUTES ================= */
+
 // GET all licenses
 app.get('/api/licenses', (req, res) => {
   const result = licenses.map(l => ({
@@ -36,7 +51,7 @@ app.get('/api/licenses', (req, res) => {
   res.json(result);
 });
 
-// GET one license (fixed: no mutation)
+// GET one license
 app.get('/api/licenses/:id', (req, res) => {
   const license = licenses.find(l => l.id == req.params.id);
 
@@ -44,13 +59,13 @@ app.get('/api/licenses/:id', (req, res) => {
     return res.status(404).json({ message: "License not found" });
   }
 
-  res.json({
+  return res.json({
     ...license,
     status: checkStatus(license.expiryDate, license.status)
   });
 });
 
-// CREATE license (fixed: safe ID)
+// CREATE license
 app.post('/api/licenses', (req, res) => {
   const { holderName, type, issueDate, expiryDate } = req.body;
 
@@ -60,6 +75,7 @@ app.post('/api/licenses', (req, res) => {
     });
   }
 
+  // FIXED ID GENERATION (no duplicates)
   const id = licenses.length > 0
     ? Math.max(...licenses.map(l => l.id)) + 1
     : 1;
@@ -158,12 +174,7 @@ app.delete('/api/licenses/:id', (req, res) => {
   });
 });
 
-// ROOT route
-app.get('/', (req, res) => {
-  res.send('WELCOME TO LICENSE SYSTEM');
-});
-
-// START server
+/* ================= START SERVER ================= */
 app.listen(port, () => {
   console.log(`Server running on http://localhost:${port}`);
 });
